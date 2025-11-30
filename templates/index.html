@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume-JD Skill Matcher</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .drop-zone {
+            border: 2px dashed #ccc;
+            border-radius: 6px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .drop-zone:hover {
+            border-color: #4CAF50;
+            background-color: #f8f9fa;
+        }
+        .drop-zone.dragover {
+            border-color: #4CAF50;
+            background-color: #e8f5e9;
+        }
+        .skill-tag {
+            display: inline-block;
+            background-color: #e0f7fa;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            margin: 0.25rem;
+            font-size: 0.875rem;
+        }
+        .matched-skill {
+            background-color: #c8e6c9;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <header class="text-center mb-12">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">Resume-JD Skill Matcher</h1>
+            <p class="text-gray-600">Upload your resume and job description to analyze skill matches</p>
+        </header>
+
+        <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-md overflow-hidden p-6 mb-8">
+            <form id="uploadForm" class="space-y-6">
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- Resume Upload -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Upload Resume (PDF/DOCX)</label>
+                        <div id="resumeDropZone" class="drop-zone">
+                            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                            </svg>
+                            <p class="mt-2 text-sm text-gray-600">Drag and drop your resume here, or click to select</p>
+                            <input type="file" id="resume" name="resume" accept=".pdf,.docx,.doc" class="hidden" required>
+                            <p class="mt-1 text-xs text-gray-500" id="resumeFileName">No file selected</p>
+                        </div>
+                    </div>
+
+                    <!-- Job Description Upload -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Upload Job Description (PDF/DOCX/TXT)</label>
+                        <div id="jdDropZone" class="drop-zone">
+                            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                            </svg>
+                            <p class="mt-2 text-sm text-gray-600">Drag and drop job description, or click to select</p>
+                            <input type="file" id="job_description" name="job_description" accept=".pdf,.docx,.doc,.txt" class="hidden" required>
+                            <p class="mt-1 text-xs text-gray-500" id="jdFileName">No file selected</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-center">
+                    <button type="submit" class="px-6 py-3 bg-green-600 text-white font-medium rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors">
+                        Analyze Skills
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results" class="hidden max-w-4xl mx-auto">
+            <div class="bg-white rounded-xl shadow-md overflow-hidden mb-8">
+                <div class="p-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6">Analysis Results</h2>
+                    
+                    <!-- Match Score -->
+                    <div class="mb-8 text-center">
+                        <h3 class="text-lg font-medium text-gray-700 mb-2">Match Score</h3>
+                        <div class="relative w-48 h-48 mx-auto mb-4">
+                            <canvas id="matchChart"></canvas>
+                            <div id="matchPercentage" class="absolute inset-0 flex items-center justify-center text-2xl font-bold text-gray-800">
+                                0%
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid md:grid-cols-2 gap-8">
+                        <!-- Resume Skills -->
+                        <div>
+                            <h3 class="text-lg font-medium text-gray-700 mb-3">Skills in Your Resume</h3>
+                            <div id="resumeSkills" class="flex flex-wrap">
+                                <!-- Skills will be populated here -->
+                            </div>
+                        </div>
+
+                        <!-- Job Description Skills -->
+                        <div>
+                            <h3 class="text-lg font-medium text-gray-700 mb-3">Skills in Job Description</h3>
+                            <div id="jdSkills" class="flex flex-wrap">
+                                <!-- Skills will be populated here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Matched Skills -->
+                    <div class="mt-8 pt-6 border-t border-gray-200">
+                        <h3 class="text-lg font-medium text-gray-700 mb-3">Matching Skills</h3>
+                        <div id="matchedSkills" class="flex flex-wrap">
+                            <!-- Matched skills will be populated here -->
+                        </div>
+                        <p id="noMatches" class="text-gray-500 text-sm mt-2">No matching skills found.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Handle file selection
+        document.getElementById('resume').addEventListener('change', function(e) {
+            const fileName = e.target.files[0] ? e.target.files[0].name : 'No file selected';
+            document.getElementById('resumeFileName').textContent = fileName;
+        });
+
+        document.getElementById('job_description').addEventListener('change', function(e) {
+            const fileName = e.target.files[0] ? e.target.files[0].name : 'No file selected';
+            document.getElementById('jdFileName').textContent = fileName;
+        });
+
+        // Handle drag and drop
+        function setupDropZone(dropZone, input) {
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, preventDefaults, false);
+            });
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, highlight, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, unhighlight, false);
+            });
+
+            dropZone.addEventListener('drop', handleDrop, false);
+            dropZone.addEventListener('click', () => input.click());
+        }
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        function highlight(e) {
+            e.currentTarget.classList.add('dragover');
+        }
+
+        function unhighlight(e) {
+            e.currentTarget.classList.remove('dragover');
+        }
+
+        function handleDrop(e) {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            const input = this.querySelector('input[type="file"]');
+            input.files = files;
+            
+            // Update file name display
+            const fileName = files[0] ? files[0].name : 'No file selected';
+            this.querySelector('p:last-child').textContent = fileName;
+        }
+
+        // Initialize drop zones
+        setupDropZone(document.getElementById('resumeDropZone'), document.getElementById('resume'));
+        setupDropZone(document.getElementById('jdDropZone'), document.getElementById('job_description'));
+
+        // Handle form submission
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const submitBtn = this.querySelector('button[type="submit"]');
+            const originalBtnText = submitBtn.textContent;
+            
+            try {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `
+                    <svg class="animate-spin -ml-1 mr-2 h-4 w-4 text-white inline-block" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Analyzing...
+                `;
+                
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Analysis failed');
+                }
+                
+                const data = await response.json();
+                displayResults(data);
+                
+            } catch (error) {
+                alert('An error occurred while analyzing the documents. Please try again.');
+                console.error('Error:', error);
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = originalBtnText;
+            }
+        });
+
+        // Display analysis results
+        function displayResults(data) {
+            // Show results section
+            document.getElementById('results').classList.remove('hidden');
+            
+            // Update match percentage
+            const matchPercentage = data.match_percentage;
+            document.getElementById('matchPercentage').textContent = `${matchPercentage}%`;
+            
+            // Update pie chart
+            updatePieChart(matchPercentage);
+            
+            // Display skills
+            displaySkills('resumeSkills', data.resume_skills, false);
+            displaySkills('jdSkills', data.jd_skills, false);
+            
+            // Display matched skills
+            const matchedSkillsContainer = document.getElementById('matchedSkills');
+            const noMatchesElement = document.getElementById('noMatches');
+            
+            if (data.matched_skills && data.matched_skills.length > 0) {
+                displaySkills('matchedSkills', data.matched_skills, true);
+                noMatchesElement.classList.add('hidden');
+            } else {
+                matchedSkillsContainer.innerHTML = '';
+                noMatchesElement.classList.remove('hidden');
+            }
+            
+            // Scroll to results
+            document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        function displaySkills(containerId, skills, isMatched) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+            
+            if (!skills || skills.length === 0) {
+                const noSkills = document.createElement('p');
+                noSkills.textContent = 'No skills detected.';
+                noSkills.className = 'text-gray-500 text-sm';
+                container.appendChild(noSkills);
+                return;
+            }
+            
+            skills.forEach(skill => {
+                const skillElement = document.createElement('span');
+                skillElement.textContent = skill;
+                skillElement.className = `skill-tag ${isMatched ? 'matched-skill' : ''}`;
+                container.appendChild(skillElement);
+            });
+        }
+        
+        let matchChart = null;
+        
+        function updatePieChart(matchPercentage) {
+            const ctx = document.getElementById('matchChart').getContext('2d');
+            
+            // Destroy previous chart if it exists
+            if (matchChart) {
+                matchChart.destroy();
+            }
+            
+            matchChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Matched', 'Not Matched'],
+                    datasets: [{
+                        data: [matchPercentage, 100 - matchPercentage],
+                        backgroundColor: ['#4CAF50', '#F44336'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.label}: ${context.raw}%`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
